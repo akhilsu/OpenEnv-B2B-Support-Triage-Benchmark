@@ -15,7 +15,7 @@ def test_perfect_scores_are_one() -> None:
             "reply_text": "We have escalated this to our security team and escalated the case. Please reset your API key. We will update you in 2 hours.",
         }
         result = grade_task(task_id, fixtures, decisions)
-        assert result.score == 1.0
+        assert 0.99 <= result.score < 1.0
 
 
 def test_partial_medium_score_is_weighted() -> None:

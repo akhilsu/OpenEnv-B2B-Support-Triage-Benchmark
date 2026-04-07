@@ -8,7 +8,7 @@ def test_reset_initializes_clean_state() -> None:
 
     assert obs.task_id == "easy"
     assert obs.step_index == 0
-    assert obs.progress_score == 0.0
+    assert 0.0 < obs.progress_score < 1.0
     assert env.state.step_count == 0
     assert env.state.applied_decisions == {}
 
@@ -82,7 +82,7 @@ def test_hard_task_can_reach_full_score() -> None:
     )
 
     assert final_obs.done is True
-    assert final_obs.progress_score == 1.0
+    assert 0.99 <= final_obs.progress_score < 1.0
 
 
 def test_episode_ends_at_max_steps() -> None:

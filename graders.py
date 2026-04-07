@@ -7,6 +7,7 @@ from typing import Any, Dict, Tuple
 from models import GraderResult
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "tasks.json"
+EPSILON = 0.001
 
 
 def load_task_fixtures() -> Dict[str, Dict[str, Any]]:
@@ -27,6 +28,11 @@ def _normalized_weighted_score(criteria: Dict[str, float], weights: Dict[str, fl
     return min(max(weighted_sum / total_weight, 0.0), 1.0)
 
 
+def _open_interval_score(score: float) -> float:
+    """Clamp score into the strict open interval (0, 1)."""
+    return min(max(score, EPSILON), 1.0 - EPSILON)
+
+
 def _text_requirements_fraction(reply_text: str, required_phrases: list[str]) -> float:
     if not required_phrases:
         return 1.0
@@ -42,7 +48,7 @@ def _grade_easy(expected: Dict[str, Any], decisions: Dict[str, Any]) -> GraderRe
         "priority": 1.0 if decisions.get("priority") == expected.get("priority") else 0.0,
     }
     weights = {"category": 0.6, "priority": 0.4}
-    score = _normalized_weighted_score(criteria, weights)
+    score = _open_interval_score(_normalized_weighted_score(criteria, weights))
     return GraderResult(score=round(score, 6), criteria=criteria)
 
 
@@ -59,7 +65,7 @@ def _grade_medium(expected: Dict[str, Any], decisions: Dict[str, Any]) -> Grader
         "route_queue": 0.25,
         "sla_minutes": 0.15,
     }
-    score = _normalized_weighted_score(criteria, weights)
+    score = _open_interval_score(_normalized_weighted_score(criteria, weights))
     return GraderResult(score=round(score, 6), criteria=criteria)
 
 
@@ -85,7 +91,7 @@ def _grade_hard(expected: Dict[str, Any], decisions: Dict[str, Any]) -> GraderRe
         "reply_policy": 0.25,
     }
 
-    score = _normalized_weighted_score(criteria, weights)
+    score = _open_interval_score(_normalized_weighted_score(criteria, weights))
     return GraderResult(score=round(score, 6), criteria=criteria)
 
 
