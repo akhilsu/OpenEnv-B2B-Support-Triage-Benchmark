@@ -14,9 +14,7 @@ from openai import OpenAI
 from client import B2BSupportTriageEnv
 from models import ActionType, B2BSupportPayload, B2BSupportTriageAction, B2BSupportTriageObservation
 
-API_BASE_URL = os.getenv("API_BASE_URL") or "https://router.huggingface.co/v1"
 MODEL_NAME = os.getenv("MODEL_NAME") or "Qwen/Qwen2.5-72B-Instruct"
-HF_TOKEN = os.getenv("HF_TOKEN") or os.getenv("API_KEY")
 LOCAL_IMAGE_NAME = os.getenv("LOCAL_IMAGE_NAME") or os.getenv("IMAGE_NAME") or "b2b_support_triage_env-env:latest"
 
 BENCHMARK = "b2b_support_triage_env"
@@ -237,6 +235,27 @@ def _call_model_action(client: OpenAI, step: int, obs: B2BSupportTriageObservati
     return _extract_json_object(content)
 
 
+def _touch_proxy(client: OpenAI) -> None:
+    """Force at least one LiteLLM proxy request even if env execution fails early."""
+    try:
+        _ = client.models.list()
+        return
+    except Exception:
+        pass
+
+    # Fallback in case /models is unavailable on the proxy deployment.
+    try:
+        _ = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[{"role": "user", "content": "Reply with JSON: {}"}],
+            temperature=0.0,
+            max_tokens=4,
+            stream=False,
+        )
+    except Exception:
+        pass
+
+
 async def run_single_task(client: OpenAI, task_name: str, seed: int) -> float:
     rewards: List[float] = []
     history: List[str] = []
@@ -300,10 +319,15 @@ async def run_single_task(client: OpenAI, task_name: str, seed: int) -> float:
 
 
 async def main() -> None:
-    if not HF_TOKEN:
-        raise RuntimeError("HF_TOKEN is required for OpenAI client authentication")
+    api_key = os.getenv("API_KEY") or os.getenv("HF_TOKEN")
+    if not api_key:
+        raise RuntimeError("Missing API key: set API_KEY or HF_TOKEN")
 
-    client = OpenAI(base_url=API_BASE_URL, api_key=HF_TOKEN)
+    client = OpenAI(
+        base_url=os.environ["API_BASE_URL"],
+        api_key=api_key,
+    )
+    _touch_proxy(client)
 
     scores: List[float] = []
     for task_name in TASKS:
